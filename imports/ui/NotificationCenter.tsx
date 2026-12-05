@@ -7,18 +7,25 @@ import { useTrackingStore } from '../stores/trackingStore';
 import { Notifications } from '../api/collections';
 import { useNotificationsSync } from '../stores/useNotificationsSync';
 
+const when = (value: string | number | Date) =>
+  new Date(value).toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
 export const NotificationCenter: React.FC = () => {
   useNotificationsSync();
   const navigate = useNavigate();
   const { markAsRead, markAllAsRead, removeNotification, clearAll } = useNotificationStore();
   const { trackPageView, trackUserAction } = useTrackingStore();
 
-  // Subscribe to notifications
   const { notifications, isLoading } = useTracker(() => {
     const handle = Meteor.subscribe('notifications');
     return {
       isLoading: !handle.ready(),
-      notifications: Notifications.find({}, { sort: { createdAt: -1 } }).fetch()
+      notifications: Notifications.find({}, { sort: { createdAt: -1 } }).fetch(),
     };
   }, []);
 
@@ -46,308 +53,123 @@ export const NotificationCenter: React.FC = () => {
     clearAll();
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case 'urgent': return '#dc3545';
-      case 'high': return '#fd7e14';
-      case 'normal': return '#007bff';
-      case 'low': return '#6c757d';
-      default: return '#007bff';
-    }
-  };
-
-  const getPriorityIcon = (priority: string) => {
-    switch (priority) {
-      case 'urgent': return '🚨';
-      case 'high': return '🔴';
-      case 'normal': return '🔵';
-      case 'low': return '⚪';
-      default: return '🔵';
-    }
-  };
-
-  const getTypeIcon = (type: string) => {
-    switch (type) {
-      case 'broadcast': return '📢';
-      case 'personal': return '📨';
-      default: return '📨';
-    }
-  };
+  const unread = notifications.filter((n) => !n.read).length;
+  const allRead = notifications.length === 0 || unread === 0;
 
   return (
-    <div style={{ 
-      maxWidth: '1000px', 
-      margin: '0 auto', 
-      padding: '20px',
-      fontFamily: 'Arial, sans-serif'
-    }}>
-      {/* Header */}
-      <header style={{
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        color: 'white',
-        padding: '20px',
-        borderRadius: '8px',
-        marginBottom: '30px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center'
-      }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: '28px' }}>🔔 Notification Center</h1>
-          <p style={{ margin: '5px 0 0 0', opacity: 0.9 }}>
-            Manage your notifications and alerts
-          </p>
-        </div>
-        
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+    <div className="shell">
+      <div className="card">
+        <header className="topbar">
+          <div>
+            <h1 className="page-title">Notifications</h1>
+            <span className="identity-label">
+              {notifications.length} total &middot; {unread} unread
+            </span>
+          </div>
+          <div className="toolbar">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="btn btn-sm"
+            >
+              Dashboard
+            </button>
+          </div>
+        </header>
+
+        <div className="bulk-actions">
           <button
-            onClick={() => navigate('/dashboard')}
-            style={{
-              background: 'rgba(255,255,255,0.2)',
-              color: 'white',
-              border: '1px solid rgba(255,255,255,0.3)',
-              padding: '10px 20px',
-              borderRadius: '4px',
-              cursor: 'pointer',
-              fontSize: '14px'
-            }}
+            type="button"
+            onClick={handleMarkAllAsRead}
+            disabled={allRead}
+            className="btn btn-sm"
           >
-            🏠 Dashboard
+            Mark all read
+          </button>
+          <button
+            type="button"
+            onClick={handleClearAll}
+            disabled={notifications.length === 0}
+            className="btn btn-sm"
+          >
+            Clear all
           </button>
         </div>
-      </header>
 
-      {/* Controls */}
-      <div style={{
-        background: 'white',
-        padding: '20px',
-        borderRadius: '8px',
-        boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-        marginBottom: '20px',
-        display: 'flex',
-        gap: '15px',
-        flexWrap: 'wrap',
-        alignItems: 'center'
-      }}>
-        <button
-          onClick={handleMarkAllAsRead}
-          disabled={notifications.length === 0 || notifications.every(n => n.read)}
-          style={{
-            background: '#28a745',
-            color: 'white',
-            border: 'none',
-            padding: '10px 20px',
-            borderRadius: '4px',
-            cursor: notifications.length === 0 || notifications.every(n => n.read) ? 'not-allowed' : 'pointer',
-            opacity: notifications.length === 0 || notifications.every(n => n.read) ? 0.6 : 1
-          }}
-        >
-          ✅ Mark All Read
-        </button>
-        
-        <button
-          onClick={handleClearAll}
-          disabled={notifications.length === 0}
-          style={{
-            background: '#dc3545',
-            color: 'white',
-            border: 'none',
-            padding: '10px 20px',
-            borderRadius: '4px',
-            cursor: notifications.length === 0 ? 'not-allowed' : 'pointer',
-            opacity: notifications.length === 0 ? 0.6 : 1
-          }}
-        >
-          🗑️ Clear All
-        </button>
-        
-        <div style={{ marginLeft: 'auto', color: '#666' }}>
-          Total: {notifications.length} | 
-          Unread: {notifications.filter(n => !n.read).length}
-        </div>
-      </div>
-
-      {/* Notifications List */}
-      <div style={{
-        background: 'white',
-        borderRadius: '8px',
-        boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-        overflow: 'hidden'
-      }}>
         {isLoading ? (
-          <div style={{ 
-            padding: '40px', 
-            textAlign: 'center', 
-            color: '#666' 
-          }}>
-            Loading notifications...
-          </div>
+          <p className="empty">Loading notifications...</p>
         ) : notifications.length === 0 ? (
-          <div style={{ 
-            padding: '40px', 
-            textAlign: 'center', 
-            color: '#666' 
-          }}>
-            <div style={{ fontSize: '48px', marginBottom: '15px' }}>🔔</div>
-            <h3>No notifications yet</h3>
-            <p>You'll see your notifications here when they arrive.</p>
-          </div>
+          <p className="empty">
+            No notifications yet. They will appear here as they arrive.
+          </p>
         ) : (
-          <div>
-            {notifications.map((notification, index) => (
-              <div
+          <ul className="feed">
+            {notifications.map((notification) => (
+              <li
                 key={notification._id}
-                style={{
-                  padding: '20px',
-                  borderBottom: index < notifications.length - 1 ? '1px solid #eee' : 'none',
-                  background: notification.read ? '#f8f9fa' : 'white',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '15px'
-                }}
+                className={`feed-item${notification.read ? ' is-read' : ''}`}
               >
-                {/* Icon and Priority */}
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  alignItems: 'center',
-                  minWidth: '60px'
-                }}>
-                  <div style={{ fontSize: '24px', marginBottom: '5px' }}>
-                    {getTypeIcon(notification.type)}
-                  </div>
-                  <div style={{ 
-                    fontSize: '16px',
-                    color: getPriorityColor(notification.priority)
-                  }}>
-                    {getPriorityIcon(notification.priority)}
-                  </div>
-                </div>
-
-                {/* Content */}
-                <div style={{ flex: 1 }}>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    marginBottom: '10px'
-                  }}>
-                    <h4 style={{ 
-                      margin: 0, 
-                      color: notification.read ? '#666' : '#333',
-                      fontWeight: notification.read ? 'normal' : 'bold'
-                    }}>
-                      {notification.title}
-                    </h4>
-                    <div style={{ display: 'flex', gap: '5px' }}>
+                <span
+                  className={`rail priority-${notification.priority || 'normal'}`}
+                  aria-hidden="true"
+                />
+                <div className="feed-body">
+                  <div className="feed-head">
+                    <h2 className="feed-title">{notification.title}</h2>
+                    <div className="feed-controls">
                       {!notification.read && (
                         <button
+                          type="button"
                           onClick={() => handleMarkAsRead(notification._id!)}
-                          style={{
-                            background: '#28a745',
-                            color: 'white',
-                            border: 'none',
-                            padding: '5px 10px',
-                            borderRadius: '3px',
-                            cursor: 'pointer',
-                            fontSize: '12px'
-                          }}
+                          className="btn-link"
                         >
-                          Mark Read
+                          Mark read
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={() => handleRemove(notification._id!)}
-                        style={{
-                          background: '#dc3545',
-                          color: 'white',
-                          border: 'none',
-                          padding: '5px 10px',
-                          borderRadius: '3px',
-                          cursor: 'pointer',
-                          fontSize: '12px'
-                        }}
+                        className="btn-link is-danger"
                       >
                         Remove
                       </button>
                     </div>
                   </div>
-                  
-                  <p style={{ 
-                    margin: '0 0 10px 0', 
-                    color: notification.read ? '#666' : '#333',
-                    lineHeight: '1.5'
-                  }}>
-                    {notification.body}
-                  </p>
-                  
-                  <div style={{ 
-                    fontSize: '12px', 
-                    color: '#999',
-                    display: 'flex',
-                    gap: '15px',
-                    alignItems: 'center'
-                  }}>
-                    <span>
-                      📅 {new Date(notification.createdAt).toLocaleString()}
-                    </span>
-                    <span style={{
-                      background: getPriorityColor(notification.priority),
-                      color: 'white',
-                      padding: '2px 6px',
-                      borderRadius: '10px',
-                      fontSize: '10px',
-                      textTransform: 'uppercase'
-                    }}>
-                      {notification.priority}
-                    </span>
-                    <span style={{
-                      background: notification.type === 'broadcast' ? '#ffc107' : '#007bff',
-                      color: 'white',
-                      padding: '2px 6px',
-                      borderRadius: '10px',
-                      fontSize: '10px',
-                      textTransform: 'uppercase'
-                    }}>
-                      {notification.type}
-                    </span>
+
+                  <p className="feed-text">{notification.body}</p>
+
+                  <div className="feed-meta">
+                    <span className="tag">{notification.priority}</span>
+                    <span className="tag">{notification.type}</span>
+                    <span>{when(notification.createdAt)}</span>
                     {notification.read && notification.readAt && (
-                      <span>
-                        ✅ Read {new Date(notification.readAt).toLocaleString()}
-                      </span>
+                      <span>Read {when(notification.readAt)}</span>
                     )}
                   </div>
 
-                  {/* Actions */}
                   {notification.actions && notification.actions.length > 0 && (
-                    <div style={{ 
-                      marginTop: '10px',
-                      display: 'flex',
-                      gap: '10px'
-                    }}>
+                    <div className="feed-actions">
                       {notification.actions.map((action: any, actionIndex: number) => (
                         <button
                           key={actionIndex}
-                          onClick={() => trackUserAction('notification_action', { action: action.action, notificationId: notification._id })}
-                          style={{
-                            background: '#f8f9fa',
-                            color: '#333',
-                            border: '1px solid #ddd',
-                            padding: '5px 10px',
-                            borderRadius: '3px',
-                            cursor: 'pointer',
-                            fontSize: '12px'
-                          }}
+                          type="button"
+                          onClick={() =>
+                            trackUserAction('notification_action', {
+                              action: action.action,
+                              notificationId: notification._id,
+                            })
+                          }
+                          className="btn btn-sm"
                         >
-                          {action.icon} {action.title}
+                          {action.title}
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

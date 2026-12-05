@@ -14,8 +14,8 @@ export const PWAInstaller: React.FC = () => {
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
+  const [showAndroidInstructions, setShowAndroidInstructions] = useState(false);
   const [isLocalhost, setIsLocalhost] = useState(false);
-  const [debugInfo, setDebugInfo] = useState('');
 
   useEffect(() => {
     // Detect if we're on localhost/development (ngrok is considered production for PWA testing)
@@ -29,16 +29,6 @@ export const PWAInstaller: React.FC = () => {
     setIsIOS(iOS);
     setIsAndroid(android);
 
-    // Debug info for troubleshooting
-    const debug = `Platform: ${navigator.userAgent}
-HTTPS: ${location.protocol === 'https:'}
-Localhost: ${localhost}
-iOS: ${iOS}
-Android: ${android}
-Service Worker: ${'serviceWorker' in navigator}
-BeforeInstallPrompt supported: ${'onbeforeinstallprompt' in window}`;
-    setDebugInfo(debug);
-    console.log('🔍 PWA Debug Info:', debug);
 
     // Additional Android debugging
     if (android) {
@@ -131,6 +121,7 @@ BeforeInstallPrompt supported: ${'onbeforeinstallprompt' in window}`;
       setIsInstallable(false);
       setShowBanner(false);
       setShowIOSInstructions(false);
+    setShowAndroidInstructions(false);
       setDeferredPrompt(null);
       localStorage.removeItem('pwa-install-dismissed');
     };
@@ -183,21 +174,9 @@ BeforeInstallPrompt supported: ${'onbeforeinstallprompt' in window}`;
       return;
     }
 
-    // For Android without beforeinstallprompt, show manual instructions
+    // Android without beforeinstallprompt: fall back to written steps.
     if (isAndroid && !deferredPrompt) {
-      alert(`📱 Manual Install Instructions for Android:
-
-1. Open Chrome menu (3 dots) ⋮
-2. Tap "Add to Home screen" or "Install app"
-3. Confirm installation
-
-If you don't see the option:
-• Make sure you're using Chrome/Edge
-• Check that the URL is HTTPS
-• Try refreshing the page
-
-Debug Info:
-${debugInfo}`);
+      setShowAndroidInstructions(true);
       return;
     }
 
@@ -225,6 +204,7 @@ ${debugInfo}`);
   const handleDismiss = () => {
     setShowBanner(false);
     setShowIOSInstructions(false);
+    setShowAndroidInstructions(false);
     setIsDismissed(true);
     localStorage.setItem('pwa-install-dismissed', 'true');
   };
@@ -279,39 +259,40 @@ ${debugInfo}`);
     );
   }
 
-  // Debug mode for Android - show debug info even if not installable
-  if (isAndroid && !isLocalhost && !isInstalled && (!isInstallable || !showBanner)) {
-    return (
-      <div style={styles.debugContainer}>
-        <div style={styles.debugHeader}>🤖 Android PWA Debug</div>
-        <div style={styles.debugText}>
-          <div>Event Fired: {deferredPrompt ? '✅ Yes' : '❌ No'}</div>
-          <div>HTTPS: {window.location.protocol === 'https:' ? '✅' : '❌'}</div>
-          <div>Dismissed: {isDismissed ? '✅' : '❌'}</div>
-        </div>
-        <button 
-          onClick={() => {
-            console.log('🔍 Manual Debug Trigger - Current State:', {
-              deferredPrompt: !!deferredPrompt,
-              isInstallable,
-              showBanner,
-              isDismissed,
-              debugInfo
-            });
-            // Force show banner for testing
-            setShowBanner(true);
-            setIsInstallable(true);
-          }}
-          style={styles.debugButton}
-        >
-          Force Test
-        </button>
-      </div>
-    );
-  }
-
   if (!isInstallable || isDismissed || !showBanner) {
     return null;
+  }
+
+  if (showAndroidInstructions) {
+    return (
+      <div style={styles.bannerContainer}>
+        <div style={styles.banner}>
+          <div style={styles.bannerContent}>
+            <div style={styles.iconContainer}>
+              <MobileIcon />
+            </div>
+            <div style={styles.textContent}>
+              <h3 style={styles.bannerTitle}>Install App</h3>
+              <div style={styles.iosInstructions}>
+                <p style={styles.iosStep}>
+                  <span style={styles.stepNumber}>1.</span>
+                  Open the Chrome menu
+                </p>
+                <p style={styles.iosStep}>
+                  <span style={styles.stepNumber}>2.</span>
+                  Tap "Add to Home screen"
+                </p>
+              </div>
+            </div>
+          </div>
+          <div style={styles.actions}>
+            <button onClick={handleDismiss} style={styles.dismissButton}>
+              <CloseIcon />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // iOS Installation Instructions
