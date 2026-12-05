@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Meteor } from 'meteor/meteor';
+import { useTracker } from 'meteor/react-meteor-data';
 import { useAuthStore } from '../stores/authStore';
 import { useTrackingStore } from '../stores/trackingStore';
 import { showInfoToast } from '../stores/notificationStore';
@@ -9,6 +11,8 @@ export const Profile: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
   const { trackPageView, trackUserAction } = useTrackingStore();
+
+  useTracker(() => Meteor.subscribe('userData'), []);
 
   useEffect(() => {
     trackPageView('/profile');

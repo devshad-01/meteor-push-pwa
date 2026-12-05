@@ -9,11 +9,19 @@ Built as a learning project to understand the full push pipeline end to end: VAP
 exchange, subscription storage, service worker lifecycle, and Meteor's reactive data
 layer driving the UI.
 
+## Screenshots
+
+Running as an installed PWA, with push enabled and notifications arriving.
+
+| Dashboard | Notification sent |
+|---|---|
+| ![Dashboard with push enabled and recent notifications](docs/screenshots/dashboard.png) | ![Confirmation toast after sending a test notification](docs/screenshots/test-notification.png) |
+
 ## Stack
 
 | | |
 |---|---|
-| Framework | Meteor 3.2.2 |
+| Framework | Meteor 3.6.2 |
 | UI | React 18, TypeScript |
 | State | Zustand 4 |
 | Database | MongoDB (Meteor's bundled instance) |
@@ -33,7 +41,8 @@ layer driving the UI.
 
 ## Running it locally
 
-Requires [Meteor 3.2.2](https://docs.meteor.com/install.html) and Node 18+.
+Requires [Meteor 3](https://docs.meteor.com/install.html) and Node 18+. The project
+pins Meteor 3.6.2 in `.meteor/release`.
 
 ```bash
 git clone https://github.com/devshad-01/meteor-push-pwa.git
