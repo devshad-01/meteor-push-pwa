@@ -10,6 +10,13 @@ import { MinimalNotificationManager } from './MinimalNotificationManager';
 import { PWAInstaller } from './PWAInstaller';
 import { showSuccessToast, showErrorToast } from '../stores/notificationStore';
 import { useNotificationsSync } from '../stores/useNotificationsSync';
+import { BroadcastIcon, ProfileIcon, BellIcon, LogoutIcon } from './icons';
+
+const initials = (name?: string) =>
+  (name || '?').trim().slice(0, 2);
+
+const timeOf = (value: string | number | Date) =>
+  new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export const UltraCompactDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -17,17 +24,16 @@ export const UltraCompactDashboard: React.FC = () => {
   const { notifications, unreadCount } = useNotificationStore();
   const { trackPageView, trackUserAction } = useTrackingStore();
   const [onlineCount, setOnlineCount] = useState(0);
+  const [sending, setSending] = useState(false);
 
-  // Real-time subscriptions
   useTracker(() => {
     const notificationsSub = Meteor.subscribe('notifications');
     const onlineUsersSub = Meteor.subscribe('onlineUsers');
-    
+
     if (notificationsSub.ready() && onlineUsersSub.ready()) {
-      const onlineUsers = OnlineUsers.find({}).count();
-      setOnlineCount(onlineUsers);
+      setOnlineCount(OnlineUsers.find({}).count());
     }
-    
+
     return {};
   }, [user?._id]);
 
@@ -38,292 +44,120 @@ export const UltraCompactDashboard: React.FC = () => {
   useNotificationsSync();
 
   const sendBroadcast = async () => {
+    setSending(true);
     try {
       trackUserAction('broadcast_sent');
       await Meteor.callAsync('notifications.sendBroadcast', {
-        title: '📢 Broadcast',
+        title: 'Broadcast',
         body: `Message from ${user?.username || 'Admin'}`,
-        priority: 'normal'
+        priority: 'normal',
       });
-      showSuccessToast('Broadcast sent to all users!');
+      showSuccessToast('Broadcast sent to all users');
     } catch (error) {
       console.error('Broadcast error:', error);
       showErrorToast('Failed to send broadcast');
+    } finally {
+      setSending(false);
     }
   };
 
-  const quickActions = [
-    {
-      icon: '📢',
-      label: 'Broadcast',
-      action: sendBroadcast,
-      color: '#28a745'
-    },
-    {
-      icon: '📊',
-      label: 'Profile',
-      action: () => navigate('/profile'),
-      color: '#007bff'
-    },
-    {
-      icon: '🔔',
-      label: 'Notifications',
-      action: () => navigate('/notifications'),
-      color: '#fd7e14',
-      badge: unreadCount > 0 ? unreadCount : undefined
-    }
+  const stats = [
+    { value: onlineCount, label: 'Online' },
+    { value: notifications.length, label: 'Total' },
+    { value: unreadCount, label: 'Unread' },
   ];
 
+  const recent = notifications.slice(0, 4);
+
   return (
-    <div style={styles.container}>
-      {/* Header */}
-      <div style={styles.header}>
-        <div style={styles.userInfo}>
-          <span style={styles.avatar}>👤</span>
-          <span style={styles.username}>{user?.username}</span>
-        </div>
-        <div style={styles.headerActions}>
-          <PWAInstaller />
-          <MinimalNotificationManager />
-          <button onClick={logout} style={styles.logoutBtn}>
-            🚪
-          </button>
-        </div>
-      </div>
+    <div className="shell">
+      <div className="card">
+        <header className="topbar">
+          <div className="identity">
+            <span className="avatar" aria-hidden="true">
+              {initials(user?.username)}
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <span className="identity-name">{user?.username || 'Account'}</span>
+              <span className="identity-label">Signed in</span>
+            </span>
+          </div>
+          <div className="toolbar">
+            <PWAInstaller />
+            <button
+              type="button"
+              onClick={logout}
+              className="btn btn-icon danger"
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogoutIcon />
+            </button>
+          </div>
+        </header>
 
-      {/* Stats */}
-      <div style={styles.stats}>
-        <div style={styles.stat}>
-          <span style={styles.statValue}>{onlineCount}</span>
-          <span style={styles.statLabel}>Online</span>
-        </div>
-        <div style={styles.stat}>
-          <span style={styles.statValue}>{notifications.length}</span>
-          <span style={styles.statLabel}>Total</span>
-        </div>
-        <div style={styles.stat}>
-          <span style={styles.statValue}>{unreadCount}</span>
-          <span style={styles.statLabel}>Unread</span>
-        </div>
-      </div>
+        <MinimalNotificationManager />
 
-      {/* Quick Actions */}
-      <div style={styles.actions}>
-        {quickActions.map((action, index) => (
+        <div className="stat-grid">
+          {stats.map((stat) => (
+            <div key={stat.label} className="stat">
+              <span className="stat-value">{stat.value}</span>
+              <span className="stat-label">{stat.label}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="action-grid">
           <button
-            key={index}
-            onClick={action.action}
-            style={{
-              ...styles.actionBtn,
-              backgroundColor: action.color
-            }}
+            type="button"
+            onClick={sendBroadcast}
+            disabled={sending}
+            className="action"
           >
-            <span style={styles.actionIcon}>{action.icon}</span>
-            <span style={styles.actionLabel}>{action.label}</span>
-            {action.badge && (
-              <span style={styles.badge}>{action.badge}</span>
+            <BroadcastIcon />
+            {sending ? 'Sending' : 'Broadcast'}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/profile')}
+            className="action"
+          >
+            <ProfileIcon />
+            Profile
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            className="action"
+          >
+            <BellIcon />
+            Alerts
+            {unreadCount > 0 && (
+              <span className="badge" aria-label={`${unreadCount} unread`}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
             )}
           </button>
-        ))}
-      </div>
+        </div>
 
-      {/* Recent Notifications Preview */}
-      {notifications.length > 0 && (
-        <div style={styles.preview}>
-          <div style={styles.previewHeader}>Recent</div>
-          <div style={styles.previewList}>
-            {notifications.slice(0, 3).map((notification) => (
+        <h2 className="section-title">Recent</h2>
+        {recent.length > 0 ? (
+          <div className="list">
+            {recent.map((notification) => (
               <div
                 key={notification._id}
-                style={{
-                  ...styles.previewItem,
-                  opacity: notification.read ? 0.6 : 1
-                }}
+                className={`list-item${notification.read ? ' is-read' : ''}`}
               >
-                <span style={styles.previewTitle}>{notification.title}</span>
-                <span style={styles.previewTime}>
-                  {new Date(notification.createdAt).toLocaleTimeString()}
-                </span>
+                <span className="dot" aria-hidden="true" />
+                <span className="list-title">{notification.title}</span>
+                <span className="list-meta">{timeOf(notification.createdAt)}</span>
               </div>
             ))}
           </div>
-        </div>
-      )}
+        ) : (
+          <p className="empty">No notifications yet.</p>
+        )}
+      </div>
     </div>
   );
-};
-
-const styles = {
-  container: {
-    maxWidth: '400px',
-    margin: '20px auto',
-    padding: '16px',
-    backgroundColor: 'white',
-    borderRadius: '12px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-  } as React.CSSProperties,
-
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '16px',
-    paddingBottom: '12px',
-    borderBottom: '1px solid #e9ecef'
-  } as React.CSSProperties,
-
-  userInfo: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px'
-  } as React.CSSProperties,
-
-  avatar: {
-    fontSize: '16px'
-  } as React.CSSProperties,
-
-  username: {
-    fontSize: '14px',
-    fontWeight: '600',
-    color: '#333'
-  } as React.CSSProperties,
-
-  headerActions: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px'
-  } as React.CSSProperties,
-
-  logoutBtn: {
-    padding: '4px 8px',
-    border: 'none',
-    borderRadius: '4px',
-    backgroundColor: '#dc3545',
-    color: 'white',
-    cursor: 'pointer',
-    fontSize: '12px'
-  } as React.CSSProperties,
-
-  stats: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: '12px',
-    marginBottom: '16px'
-  } as React.CSSProperties,
-
-  stat: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    padding: '8px',
-    backgroundColor: '#f8f9fa',
-    borderRadius: '6px'
-  } as React.CSSProperties,
-
-  statValue: {
-    fontSize: '18px',
-    fontWeight: '700',
-    color: '#007bff'
-  } as React.CSSProperties,
-
-  statLabel: {
-    fontSize: '10px',
-    color: '#6c757d',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px'
-  } as React.CSSProperties,
-
-  actions: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: '8px',
-    marginBottom: '16px'
-  } as React.CSSProperties,
-
-  actionBtn: {
-    position: 'relative',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    padding: '12px 8px',
-    border: 'none',
-    borderRadius: '8px',
-    color: 'white',
-    cursor: 'pointer',
-    fontSize: '12px',
-    fontWeight: '500',
-    transition: 'transform 0.1s'
-  } as React.CSSProperties,
-
-  actionIcon: {
-    fontSize: '16px',
-    marginBottom: '4px'
-  } as React.CSSProperties,
-
-  actionLabel: {
-    fontSize: '10px'
-  } as React.CSSProperties,
-
-  badge: {
-    position: 'absolute',
-    top: '4px',
-    right: '4px',
-    backgroundColor: '#dc3545',
-    color: 'white',
-    borderRadius: '50%',
-    fontSize: '8px',
-    fontWeight: '700',
-    minWidth: '14px',
-    height: '14px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center'
-  } as React.CSSProperties,
-
-  preview: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: '6px',
-    padding: '8px'
-  } as React.CSSProperties,
-
-  previewHeader: {
-    fontSize: '11px',
-    fontWeight: '600',
-    color: '#495057',
-    marginBottom: '6px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.5px'
-  } as React.CSSProperties,
-
-  previewList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px'
-  } as React.CSSProperties,
-
-  previewItem: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '4px 6px',
-    backgroundColor: 'white',
-    borderRadius: '4px'
-  } as React.CSSProperties,
-
-  previewTitle: {
-    fontSize: '11px',
-    fontWeight: '500',
-    color: '#333',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    flex: 1
-  } as React.CSSProperties,
-
-  previewTime: {
-    fontSize: '9px',
-    color: '#6c757d',
-    marginLeft: '8px'
-  } as React.CSSProperties
 };

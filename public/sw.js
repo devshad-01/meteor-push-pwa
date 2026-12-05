@@ -118,20 +118,3 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
   }
 });
-
-// Background sync for offline notifications
-self.addEventListener('sync', (event) => {
-  console.log('SW: Background sync:', event.tag);
-  
-  if (event.tag === 'background-sync') {
-    event.waitUntil(
-      // Handle offline notifications when back online
-      fetch('/api/sync-notifications')
-        .then(response => response.json())
-        .then(data => {
-          console.log('SW: Sync completed:', data);
-        })
-        .catch(err => console.log('SW: Sync failed:', err))
-    );
-  }
-});

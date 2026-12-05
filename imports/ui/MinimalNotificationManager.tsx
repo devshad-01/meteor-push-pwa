@@ -156,7 +156,7 @@ export const MinimalNotificationManager: React.FC = () => {
     
     try {
       await Meteor.callAsync('notifications.send', user._id, {
-        title: '🧪 Test Notification',
+        title: 'Test notification',
         body: 'If you can see this, notifications are working!',
         priority: 'normal',
         data: { test: true }
@@ -182,112 +182,41 @@ export const MinimalNotificationManager: React.FC = () => {
 
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     return (
-      <div style={styles.container}>
-        <div style={styles.unsupported}>
-          ⚠️ Push notifications not supported in this browser
-        </div>
+      <div className="push-bar">
+        <span className="push-state">
+          Push notifications are not supported in this browser
+        </span>
       </div>
     );
   }
 
+  const on = permission.granted && permission.subscribed;
+
   return (
-    <div style={styles.container}>
-      <div style={styles.status}>
-        <span style={styles.indicator}>
-          {permission.granted && permission.subscribed ? '🟢' : '🔴'}
-        </span>
-        <span style={styles.text}>
-          {permission.granted && permission.subscribed ? 'Notifications ON' : 'Notifications OFF'}
-        </span>
-      </div>
-      
-      <div style={styles.controls}>
-        {!permission.granted || !permission.subscribed ? (
+    <div className="push-bar">
+      <span className={`push-led${on ? ' is-on' : ''}`} aria-hidden="true" />
+      <span className="push-state">{on ? 'Notifications on' : 'Notifications off'}</span>
+      <span className="push-actions">
+        {!on ? (
           <button
+            type="button"
             onClick={requestPermissionAndSubscribe}
             disabled={permission.loading}
-            style={styles.button}
+            className="btn btn-primary btn-sm"
           >
-            {permission.loading ? '⏳' : '🔔'} Enable
+            {permission.loading ? 'Enabling...' : 'Enable'}
           </button>
         ) : (
           <>
-            <button
-              onClick={sendTestNotification}
-              style={styles.button}
-            >
-              🧪 Test
+            <button type="button" onClick={sendTestNotification} className="btn btn-sm">
+              Send test
             </button>
-            <button
-              onClick={unsubscribe}
-              style={styles.buttonSecondary}
-            >
-              🔕 Disable
+            <button type="button" onClick={unsubscribe} className="btn btn-sm">
+              Disable
             </button>
           </>
         )}
-      </div>
+      </span>
     </div>
   );
-};
-
-const styles = {
-  container: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '4px 8px',
-    backgroundColor: '#f8f9fa',
-    borderRadius: '6px',
-    fontSize: '12px',
-    border: '1px solid #e9ecef'
-  } as React.CSSProperties,
-  
-  status: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '4px'
-  } as React.CSSProperties,
-  
-  indicator: {
-    fontSize: '8px'
-  } as React.CSSProperties,
-  
-  text: {
-    color: '#495057',
-    fontWeight: '500'
-  } as React.CSSProperties,
-  
-  controls: {
-    display: 'flex',
-    gap: '4px'
-  } as React.CSSProperties,
-  
-  button: {
-    padding: '2px 6px',
-    fontSize: '10px',
-    border: 'none',
-    borderRadius: '3px',
-    backgroundColor: '#007bff',
-    color: 'white',
-    cursor: 'pointer',
-    fontWeight: '500'
-  } as React.CSSProperties,
-  
-  buttonSecondary: {
-    padding: '2px 6px',
-    fontSize: '10px',
-    border: 'none',
-    borderRadius: '3px',
-    backgroundColor: '#6c757d',
-    color: 'white',
-    cursor: 'pointer',
-    fontWeight: '500'
-  } as React.CSSProperties,
-  
-  unsupported: {
-    color: '#856404',
-    fontSize: '11px',
-    fontWeight: '500'
-  } as React.CSSProperties
 };

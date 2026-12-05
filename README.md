@@ -38,7 +38,7 @@ Requires [Meteor 3.2.2](https://docs.meteor.com/install.html) and Node 18+.
 ```bash
 git clone https://github.com/devshad-01/meteor-push-pwa.git
 cd meteor-push-pwa
-npm ci
+npm install
 ```
 
 Push notifications need a VAPID key pair:
@@ -158,16 +158,6 @@ meteor deploy your-app.meteorapp.com --settings settings.json
 
 Push requires HTTPS with a certificate valid for the deployed hostname, otherwise the
 browser refuses to register the service worker.
-
-## Known limitations
-
-- The service worker registers a `sync` handler pointing at `/api/sync-notifications`,
-  an endpoint that does not exist yet. Background sync is scaffolding, not a working
-  feature.
-- No automated tests beyond the Meteor test harness skeleton.
-- `apple-touch-icon` points at an SVG. iOS ignores SVG here and needs a PNG, so the
-  home screen icon falls back to a page snapshot. The manifest icons are SVG-only
-  for the same reason.
 
 ## License
 
